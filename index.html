@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Infos à remonter — Service RH</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+:root{--gold:#C9A84C;--gold-d:#9A7F2F;--ink:#1A1A1A;--bg:#F2EFE8;--soft:#F9F7F2;--line:#E4E0D3}
+body{margin:0;background:var(--bg);font-family:Inter,Arial,sans-serif;color:var(--ink);padding:24px 12px 60px}
+.wrap{max-width:680px;margin:0 auto;background:#fff;border-radius:14px;border-top:5px solid var(--gold);padding:26px 26px 30px;box-shadow:0 2px 12px rgba(0,0,0,.05)}
+h1{font-family:'Playfair Display',Georgia,serif;font-size:26px;margin:0}
+.sub{color:#888;font-size:13px;margin-top:4px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.out{background:none;border:0;color:#999;font:12px Inter;cursor:pointer;text-decoration:underline}
+nav{margin:18px 0 14px;display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid #D9D4C3;background:#fff;border-radius:20px;padding:7px 15px;font:600 13px Inter;cursor:pointer;color:var(--ink)}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.box{background:var(--soft);border-radius:10px;padding:16px;margin-bottom:16px}
+label{display:block;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#888;font-weight:700;margin:0 0 5px}
+input,textarea{width:100%;background:#fff;border:1px solid var(--line);border-radius:7px;padding:10px 12px;font:14px Inter,Arial;color:var(--ink);margin-bottom:12px}
+textarea{min-height:80px;resize:vertical}
+input:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold)}
+.who{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.btn{background:var(--gold);border:0;border-radius:8px;padding:12px;width:100%;font:700 14px Inter;color:var(--ink);cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.btn2{background:none;border:0;color:#888;font:13px Inter;cursor:pointer;margin-top:8px;text-decoration:underline}
+.card{border-left:4px solid var(--gold);background:var(--soft);border-radius:8px;padding:13px 16px;margin-top:9px}
+.card.sent{border-left-color:#C9C3AE}
+.t{font-weight:700;font-size:15px}
+.d{color:#555;font-size:13.5px;line-height:1.5;margin-top:3px;white-space:pre-wrap}
+.m{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:#999;gap:8px;flex-wrap:wrap}
+.m b{color:var(--gold-d);font-size:15px}
+.act button{background:none;border:0;color:var(--gold-d);font:600 12px Inter;cursor:pointer;margin-left:10px}
+.act button.del{color:#B5453F}
+.day{font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:700;margin:22px 0 2px;color:#555}
+.empty{color:#999;text-align:center;padding:26px 0;font-size:14px}
+.info{font-size:13px;color:#777;margin:2px 0 12px;line-height:1.5}
+.err{color:#B5453F;font-size:13px;margin:0 0 10px;min-height:18px}
+.login{max-width:340px;margin:30px auto 10px;text-align:center}
+.hidden{display:none}
+.pill{display:inline-block;background:#E9F3E3;color:#3F7A2E;font-weight:700;font-size:11px;padding:2px 9px;border-radius:20px}
+.pill.w{background:#FFF3CD;color:#856404}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="vLogin" class="hidden">
+  <h1 style="text-align:center">Infos à remonter</h1>
+  <div class="sub" style="text-align:center">Accès réservé au service RH</div>
+  <div class="login">
+    <label for="code" style="text-align:left">Code RH</label>
+    <input id="code" type="password" autocomplete="off" placeholder="Code RH">
+    <div class="err" id="loginErr"></div>
+    <button class="btn" id="btnLogin">Se connecter</button>
+  </div>
+</div>
+
+<div id="vApp" class="hidden">
+  <div class="top">
+    <div>
+      <h1>Infos à remonter</h1>
+      <div class="sub">Envoi automatique à Fabienne chaque soir à 18 h (jours ouvrés)</div>
+    </div>
+    <button class="out" id="btnOut">Déconnexion</button>
+  </div>
+  <nav>
+    <button class="chip on" id="tabJour">À envoyer ce soir</button>
+    <button class="chip" id="tabHisto">Historique</button>
+  </nav>
+
+  <div id="pJour">
+    <div class="box">
+      <label>Qui saisit ?</label>
+      <div class="who" id="who"></div>
+      <label for="titre">Titre</label>
+      <input id="titre" maxlength="120" placeholder="Ex. : Arrêt prolongé, magasin B">
+      <label for="detail">Détail (2 lignes suffisent)</label>
+      <textarea id="detail" maxlength="1000" placeholder="Ce que Fabienne doit savoir"></textarea>
+      <div class="err" id="formErr"></div>
+      <button class="btn" id="btnSave">Ajouter</button>
+      <div style="text-align:center"><button class="btn2 hidden" id="btnCancel">Annuler la modification</button></div>
+    </div>
+    <div class="info">Ces infos partiront ce soir à 18 h. Vous pouvez les modifier ou les supprimer jusque-là.</div>
+    <div id="listJour"></div>
+  </div>
+
+  <div id="pHisto" class="hidden">
+    <input id="q" placeholder="Rechercher un mot, un magasin, un prénom…">
+    <div id="listHisto"></div>
+  </div>
+</div>
+
+</div>
+
+<script>
+var API = 'https://edgard-opticiens.app.n8n.cloud/webhook/points-rh';
+var LOGIN = 'https://edgard-opticiens.app.n8n.cloud/webhook/auth-login';
+var AUTEURS = ['Audrey', 'Aurélie', 'Jonathan'];
+var KT = 'pointsRhToken', KA = 'pointsRhAuteur';
+var POINTS = [], editId = 0, auteur = '';
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function get(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } }
+function set(k,v){ try { if (v) localStorage.setItem(k,v); else localStorage.removeItem(k); } catch(e){} }
+
+function show(app){ $('vLogin').classList.toggle('hidden', app); $('vApp').classList.toggle('hidden', !app); }
+
+function call(body){
+  body.token = get(KT);
+  return fetch(API, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) })
+    .then(function(r){ return r.json(); })
+    .then(function(j){ if (j && j.ok === false && (j.error === 'session' || j.error === 'acces')) { set(KT,''); show(false); } return j; });
+}
+
+/* connexion */
+$('btnLogin').onclick = function(){
+  var code = $('code').value.trim();
+  if (!code) return;
+  $('btnLogin').disabled = true; $('loginErr').textContent = '';
+  fetch(LOGIN, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ role:'RH', code: code }) })
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if (j && j.ok && j.token) { set(KT, j.token); $('code').value=''; start(); }
+      else if (j && j.error === 'verrouille') $('loginErr').textContent = 'Trop d’essais. Réessayez dans ' + (j.minutes || 15) + ' min.';
+      else $('loginErr').textContent = 'Code incorrect.';
+    })
+    .catch(function(){ $('loginErr').textContent = 'Connexion impossible, réessayez.'; })
+    .then(function(){ $('btnLogin').disabled = false; });
+};
+$('code').onkeydown = function(e){ if (e.key === 'Enter') $('btnLogin').click(); };
+$('btnOut').onclick = function(){ set(KT,''); show(false); };
+
+/* auteur */
+function drawWho(){
+  $('who').innerHTML = AUTEURS.map(function(a){ return '<button class="chip' + (a === auteur ? ' on' : '') + '" data-a="' + a + '">' + a + '</button>'; }).join('');
+  Array.prototype.forEach.call($('who').children, function(b){ b.onclick = function(){ auteur = b.getAttribute('data-a'); set(KA, auteur); drawWho(); }; });
+}
+
+/* onglets */
+function tab(h){
+  $('tabJour').classList.toggle('on', !h); $('tabHisto').classList.toggle('on', h);
+  $('pJour').classList.toggle('hidden', h); $('pHisto').classList.toggle('hidden', !h);
+}
+$('tabJour').onclick = function(){ tab(false); };
+$('tabHisto').onclick = function(){ tab(true); };
+
+/* dates */
+var MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+var JOURS = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+function labelJour(j){
+  var d = new Date(j + 'T12:00:00Z'); var n = d.getUTCDate();
+  return JOURS[d.getUTCDay()] + ' ' + n + (n === 1 ? 'er' : '') + ' ' + MOIS[d.getUTCMonth()] + ' ' + d.getUTCFullYear();
+}
+
+/* rendu */
+function card(p, editable){
+  var h = '<div class="card' + (p.envoye ? ' sent' : '') + '"><div class="t">' + esc(p.titre) + '</div>';
+  if (p.detail) h += '<div class="d">' + esc(p.detail) + '</div>';
+  h += '<div class="m"><span><b>' + esc(p.auteur) + '</b> · ' + esc(p.jour.split('-').reverse().join('/')) + ' ' + esc(p.heure) + '</span>';
+  if (editable) h += '<span class="act"><button data-e="' + p.id + '">Modifier</button><button class="del" data-d="' + p.id + '">Supprimer</button></span>';
+  else h += '<span class="pill">Envoyé</span>';
+  return h + '</div></div>';
+}
+function render(){
+  var att = POINTS.filter(function(p){ return !p.envoye; }).sort(function(a,b){ return (a.jour + a.heure) < (b.jour + b.heure) ? -1 : 1; });
+  $('listJour').innerHTML = att.length ? att.map(function(p){ return card(p, true); }).join('') : '<div class="empty">Rien à envoyer pour le moment.</div>';
+  Array.prototype.forEach.call($('listJour').querySelectorAll('[data-e]'), function(b){ b.onclick = function(){ edit(+b.getAttribute('data-e')); }; });
+  Array.prototype.forEach.call($('listJour').querySelectorAll('[data-d]'), function(b){ b.onclick = function(){ del(+b.getAttribute('data-d')); }; });
+
+  var q = $('q').value.trim().toLowerCase();
+  var sent = POINTS.filter(function(p){ return p.envoye; }).filter(function(p){ return !q || (p.titre + ' ' + p.detail + ' ' + p.auteur).toLowerCase().indexOf(q) !== -1; });
+  sent.sort(function(a,b){ return (a.jour + a.heure) < (b.jour + b.heure) ? 1 : -1; });
+  var html = '', cur = '';
+  sent.forEach(function(p){
+    if (p.jour !== cur) { cur = p.jour; html += '<div class="day">' + esc(labelJour(cur)) + '</div>'; }
+    html += card(p, false);
+  });
+  $('listHisto').innerHTML = html || '<div class="empty">' + (q ? 'Aucun résultat.' : 'L’historique apparaîtra après le premier envoi.') + '</div>';
+}
+$('q').oninput = render;
+
+/* actions */
+function load(){
+  return call({ action:'lister' }).then(function(j){ if (j && j.ok) { POINTS = j.points || []; render(); } });
+}
+function resetForm(){
+  editId = 0; $('titre').value = ''; $('detail').value = ''; $('formErr').textContent = '';
+  $('btnSave').textContent = 'Ajouter'; $('btnCancel').classList.add('hidden');
+}
+function edit(id){
+  var p = POINTS.filter(function(x){ return x.id === id; })[0]; if (!p) return;
+  editId = id; auteur = p.auteur; set(KA, auteur); drawWho();
+  $('titre').value = p.titre; $('detail').value = p.detail;
+  $('btnSave').textContent = 'Enregistrer la modification'; $('btnCancel').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function del(id){
+  if (!confirm('Supprimer cette info ?')) return;
+  call({ action:'supprimer', id:id }).then(function(j){ if (j && j.ok) load(); });
+}
+$('btnCancel').onclick = resetForm;
+$('btnSave').onclick = function(){
+  var titre = $('titre').value.trim(), detail = $('detail').value.trim();
+  if (!auteur) { $('formErr').textContent = 'Choisissez qui saisit.'; return; }
+  if (!titre) { $('formErr').textContent = 'Le titre est obligatoire.'; return; }
+  $('formErr').textContent = ''; $('btnSave').disabled = true;
+  var body = { action: editId ? 'modifier' : 'ajouter', auteur: auteur, titre: titre, detail: detail };
+  if (editId) body.id = editId;
+  call(body).then(function(j){
+    if (j && j.ok) { resetForm(); return load(); }
+    $('formErr').textContent = 'Enregistrement impossible, réessayez.';
+  }).catch(function(){ $('formErr').textContent = 'Connexion impossible, réessayez.'; })
+    .then(function(){ $('btnSave').disabled = false; });
+};
+
+function start(){
+  auteur = get(KA); if (AUTEURS.indexOf(auteur) === -1) auteur = '';
+  drawWho(); show(true); load();
+}
+if (get(KT)) start(); else show(false);
+</script>
+</body>
+</html>
