@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Infos du service RH — Réponse</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#C9A84C;--gold-d:#9A7F2F;--ink:#1A1A1A;--soft:#F9F7F2;--line:#E4DFD0}
+*{box-sizing:border-box}
+body{margin:0;background:#F2EFE8;font:14px Inter,Arial,sans-serif;color:var(--ink)}
+.wrap{max-width:640px;margin:28px auto;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 14px rgba(0,0,0,.06)}
+.bar{height:5px;background:var(--gold)}
+.in{padding:28px 30px 30px}
+.brand{font-size:11px;letter-spacing:2.5px;color:var(--gold);font-weight:700}
+.brand span{display:block;letter-spacing:1px;color:#999;font-weight:400;margin-top:2px}
+h1{font:700 24px 'Playfair Display',Georgia,serif;margin:20px 0 4px}
+.sub{color:#777;font-size:13px;margin-bottom:6px}
+.card{border-left:4px solid var(--gold);background:var(--soft);border-radius:8px;padding:14px 16px;margin-top:14px}
+.t{font-weight:700;font-size:15px}
+.d{color:#555;font-size:13.5px;line-height:1.55;margin-top:4px;white-space:pre-wrap}
+.who{color:var(--gold-d);font-weight:700;font-size:16px;margin-top:8px}
+.when{color:#999;font-size:12px;font-weight:400;margin-left:6px}
+textarea{width:100%;min-height:62px;margin-top:11px;background:#E8F0FA;border:1px solid #C5D6EC;border-left:4px solid #3B6FB6;border-radius:7px;padding:9px 12px;font:14px Inter,Arial;color:#1F3F6B;resize:vertical}
+textarea::placeholder{color:#7C9AC4}
+textarea:focus{outline:2px solid #3B6FB6}
+.btn{margin-top:22px;width:100%;background:var(--ink);color:var(--gold);border:0;border-radius:8px;padding:14px;font:700 15px Inter;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:default}
+.hint{color:#999;font-size:12px;text-align:center;margin-top:8px}
+.err{color:#B5453F;text-align:center;margin:18px 0}
+.ok{text-align:center;padding:30px 0 10px}
+.ok .c{font-size:44px;color:var(--gold)}
+.ok .m{font:700 22px 'Playfair Display',Georgia,serif;margin-top:6px}
+.empty{text-align:center;color:#888;padding:30px 0}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap"><div class="bar"></div><div class="in">
+  <div class="brand">GROUPE EDGARD<span>Service Ressources Humaines</span></div>
+  <div id="main"><div class="empty">Chargement…</div></div>
+</div></div>
+<script>
+var API = 'https://edgard-opticiens.app.n8n.cloud/webhook/points-rh-reponse';
+var T = (new URLSearchParams(location.search)).get('t') || '';
+var POINTS = [];
+function $(i){ return document.getElementById(i); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+var MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+var JOURS = ['Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'];
+function jourFr(j){ var d = new Date(j + 'T12:00:00Z'), n = d.getUTCDate(); return JOURS[d.getUTCDay()] + ' ' + n + (n === 1 ? 'er' : '') + ' ' + MOIS[d.getUTCMonth()]; }
+function call(body){
+  body.t = T;
+  return fetch(API, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify(body) }).then(function(r){ return r.json(); });
+}
+function show(html){ $('main').innerHTML = html; }
+function draw(){
+  var jours = [], h = '';
+  POINTS.forEach(function(p){ if (jours.indexOf(p.jour) === -1) jours.push(p.jour); });
+  var n = POINTS.length;
+  h += '<h1>Les infos RH' + (jours.length === 1 ? ' du ' + esc(jourFr(jours[0])) : '') + '</h1>';
+  h += '<div class="sub">' + n + (n > 1 ? ' informations' : ' information') + ' · Vous pouvez répondre à chacune, ou simplement valider la lecture.</div>';
+  jours.forEach(function(j){
+    if (jours.length > 1) h += '<div style="margin-top:20px;font-size:11px;letter-spacing:2px;font-weight:700">' + esc(jourFr(j).toUpperCase()) + '</div>';
+    POINTS.filter(function(p){ return p.jour === j; }).forEach(function(p){
+      h += '<div class="card"><div class="t">' + esc(p.titre) + '</div>' + (p.detail ? '<div class="d">' + esc(p.detail) + '</div>' : '') +
+        '<div class="who">' + esc(p.auteur) + '</div>' +
+        '<textarea data-id="' + p.id + '" maxlength="1500" placeholder="Votre réponse (facultatif)">' + esc(p.commentaire) + '</textarea></div>';
+    });
+  });
+  h += '<button class="btn" id="go">✓ J\'ai bien pris connaissance — Envoyer</button><div class="hint">Vos réponses s\'afficheront dans le suivi du service RH. Aucun mail n\'est envoyé.</div><div class="err" id="err"></div>';
+  show(h);
+  $('go').onclick = send;
+}
+function send(){
+  var c = {}; Array.prototype.forEach.call(document.querySelectorAll('textarea'), function(t){ c[t.getAttribute('data-id')] = t.value; });
+  $('go').disabled = true; $('err').textContent = '';
+  call({ action:'repondre', comments:c }).then(function(j){
+    if (j && j.ok) show('<div class="ok"><div class="c">✓</div><div class="m">Bien noté, merci !</div><div class="sub" style="margin-top:8px">Le service RH voit que vous avez pris connaissance des informations.</div></div>');
+    else { $('go').disabled = false; $('err').textContent = 'L\'envoi a échoué, merci de réessayer.'; }
+  }).catch(function(){ $('go').disabled = false; $('err').textContent = 'L\'envoi a échoué, merci de réessayer.'; });
+}
+if (!/^[A-Za-z0-9]{24,64}$/.test(T)) show('<div class="err">Lien invalide.</div>');
+else call({ action:'lire' }).then(function(j){
+  if (j && j.ok && j.points && j.points.length) { POINTS = j.points; draw(); }
+  else show('<div class="err">Ce lien n\'est plus valide.</div>');
+}).catch(function(){ show('<div class="err">Impossible de charger les informations. Merci de réessayer.</div>'); });
+</script>
+</body>
+</html>
