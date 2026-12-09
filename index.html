@@ -41,6 +41,8 @@ input:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold
 .login{max-width:340px;margin:30px auto 10px;text-align:center}
 .hidden{display:none}
 .pill{display:inline-block;background:#E9F3E3;color:#3F7A2E;font-weight:700;font-size:11px;padding:2px 9px;border-radius:20px}
+.rep{margin-top:10px;background:#E8F0FA;border-left:4px solid #3B6FB6;border-radius:6px;padding:9px 12px;font-size:13.5px;line-height:1.5;color:#1F3F6B;white-space:pre-wrap}
+.rep-h{font-size:11px;letter-spacing:.5px;font-weight:700;color:#3B6FB6;margin-bottom:3px}
 .pill.w{background:#FFF3CD;color:#856404}
 </style>
 </head>
@@ -157,13 +159,16 @@ function labelJour(j){
 }
 
 /* rendu */
+function fdt(iso){ try { return new Date(iso).toLocaleString('fr-FR', { timeZone:'Europe/Paris', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }).replace(',', ' à'); } catch(e){ return ''; } }
+function lu(p){ return p.lu_le ? '<span class="pill">Envoyé · lu le ' + esc(fdt(p.lu_le)) + '</span>' : '<span class="pill w">Envoyé · pas encore lu</span>'; }
+function comm(p){ return p.commentaire ? '<div class="rep"><div class="rep-h">Réponse de Fabienne · ' + esc(fdt(p.commente_le)) + '</div>' + esc(p.commentaire) + '</div>' : ''; }
 function card(p, editable){
   var h = '<div class="card' + (p.envoye ? ' sent' : '') + '"><div class="t">' + esc(p.titre) + '</div>';
   if (p.detail) h += '<div class="d">' + esc(p.detail) + '</div>';
   h += '<div class="m"><span><b>' + esc(p.auteur) + '</b> · ' + esc(p.jour.split('-').reverse().join('/')) + ' ' + esc(p.heure) + '</span>';
   if (editable) h += '<span class="act"><button data-e="' + p.id + '">Modifier</button><button class="del" data-d="' + p.id + '">Supprimer</button></span>';
-  else h += '<span class="pill">Envoyé</span>';
-  return h + '</div></div>';
+  else h += lu(p);
+  return h + '</div>' + comm(p) + '</div>';
 }
 function render(){
   var att = POINTS.filter(function(p){ return !p.envoye; }).sort(function(a,b){ return (a.jour + a.heure) < (b.jour + b.heure) ? -1 : 1; });
@@ -172,7 +177,7 @@ function render(){
   Array.prototype.forEach.call($('listJour').querySelectorAll('[data-d]'), function(b){ b.onclick = function(){ del(+b.getAttribute('data-d')); }; });
 
   var q = $('q').value.trim().toLowerCase();
-  var sent = POINTS.filter(function(p){ return p.envoye; }).filter(function(p){ return !q || (p.titre + ' ' + p.detail + ' ' + p.auteur).toLowerCase().indexOf(q) !== -1; });
+  var sent = POINTS.filter(function(p){ return p.envoye; }).filter(function(p){ return !q || (p.titre + ' ' + p.detail + ' ' + p.auteur + ' ' + (p.commentaire || '')).toLowerCase().indexOf(q) !== -1; });
   sent.sort(function(a,b){ return (a.jour + a.heure) < (b.jour + b.heure) ? 1 : -1; });
   var html = '', cur = '';
   sent.forEach(function(p){
