@@ -44,6 +44,17 @@ input:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold
 .rep{margin-top:10px;background:#E8F0FA;border-left:4px solid #3B6FB6;border-radius:6px;padding:9px 12px;font-size:13.5px;line-height:1.5;color:#1F3F6B;white-space:pre-wrap}
 .rep-h{font-size:11px;letter-spacing:.5px;font-weight:700;color:#3B6FB6;margin-bottom:3px}
 .pill.w{background:#FFF3CD;color:#856404}
+.drop{border:2px dashed #D9D4C3;border-radius:8px;padding:12px;text-align:center;font-size:13px;color:#888;background:#fff;margin-bottom:10px;cursor:pointer}
+.drop:hover{border-color:var(--gold)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.th{position:relative;width:96px;height:72px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#fff}
+.th img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+.th button{position:absolute;top:2px;right:2px;width:20px;height:20px;border:0;border-radius:50%;background:rgba(26,26,26,.75);color:#fff;font-size:13px;line-height:20px;cursor:pointer;padding:0}
+.pics{margin-top:8px}
+.pics .th{display:inline-block;margin:0 6px 6px 0}
+.pic-btn{background:none;border:0;color:var(--gold-d);font:600 12px Inter;cursor:pointer;padding:0;margin-top:8px}
+.big{position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;z-index:50;cursor:zoom-out}
+.big img{max-width:94vw;max-height:92vh;border-radius:6px;background:#fff}
 </style>
 </head>
 <body>
@@ -64,7 +75,7 @@ input:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold
   <div class="top">
     <div>
       <h1>Infos à remonter</h1>
-      <div class="sub">Envoi automatique à Fabienne chaque soir à 18 h (jours ouvrés)</div>
+      <div class="sub">Envoi automatique à Fabienne chaque soir à 17 h (jours ouvrés)</div>
     </div>
     <button class="out" id="btnOut">Déconnexion</button>
   </div>
@@ -81,11 +92,14 @@ input:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold
       <input id="titre" maxlength="120" placeholder="Ex. : Arrêt prolongé, magasin B">
       <label for="detail">Détail (2 lignes suffisent)</label>
       <textarea id="detail" maxlength="1000" placeholder="Ce que Fabienne doit savoir"></textarea>
+      <label>Captures d’écran (3 maximum)</label>
+      <div class="drop" id="drop">📎 Cliquez pour ajouter une capture, ou collez-la avec Ctrl+V<input type="file" id="file" accept="image/png,image/jpeg,image/webp" multiple style="display:none"></div>
+      <div class="thumbs" id="thumbs"></div>
       <div class="err" id="formErr"></div>
       <button class="btn" id="btnSave">Ajouter</button>
       <div style="text-align:center"><button class="btn2 hidden" id="btnCancel">Annuler la modification</button></div>
     </div>
-    <div class="info">Ces infos partiront ce soir à 18 h. Vous pouvez les modifier ou les supprimer jusque-là.</div>
+    <div class="info">Ces infos partiront ce soir à 17 h. Vous pouvez les modifier ou les supprimer jusque-là.</div>
     <div id="listJour"></div>
   </div>
 
@@ -99,10 +113,12 @@ input:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold
 
 <script>
 var API = 'https://edgard-opticiens.app.n8n.cloud/webhook/points-rh';
+var IMG_API = 'https://edgard-opticiens.app.n8n.cloud/webhook/points-rh-img';
 var LOGIN = 'https://edgard-opticiens.app.n8n.cloud/webhook/auth-login';
 var AUTEURS = ['Audrey', 'Aurélie', 'Jonathan'];
 var KT = 'pointsRhToken', KA = 'pointsRhAuteur';
 var POINTS = [], editId = 0, auteur = '';
+var PENDING = [], EXIST = [], PICS = {};
 
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
@@ -111,9 +127,9 @@ function set(k,v){ try { if (v) localStorage.setItem(k,v); else localStorage.rem
 
 function show(app){ $('vLogin').classList.toggle('hidden', app); $('vApp').classList.toggle('hidden', !app); }
 
-function call(body){
+function call(body, url){
   body.token = get(KT);
-  return fetch(API, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) })
+  return fetch(url || API, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) })
     .then(function(r){ return r.json(); })
     .then(function(j){ if (j && j.ok === false && (j.error === 'session' || j.error === 'acces')) { set(KT,''); show(false); } return j; });
 }
@@ -165,16 +181,34 @@ function comm(p){ return p.commentaire ? '<div class="rep"><div class="rep-h">R�
 function card(p, editable){
   var h = '<div class="card' + (p.envoye ? ' sent' : '') + '"><div class="t">' + esc(p.titre) + '</div>';
   if (p.detail) h += '<div class="d">' + esc(p.detail) + '</div>';
+  if (p.nb_images) h += '<div class="pics" id="pics-' + p.id + '">' + (PICS[p.id] ? picsHtml(p.id) : '<button class="pic-btn" data-pic="' + p.id + '">📎 ' + p.nb_images + ' capture' + (p.nb_images > 1 ? 's' : '') + ' — voir</button>') + '</div>';
   h += '<div class="m"><span><b>' + esc(p.auteur) + '</b> · ' + esc(p.jour.split('-').reverse().join('/')) + ' ' + esc(p.heure) + '</span>';
   if (editable) h += '<span class="act"><button data-e="' + p.id + '">Modifier</button><button class="del" data-d="' + p.id + '">Supprimer</button></span>';
   else h += lu(p);
   return h + '</div>' + comm(p) + '</div>';
+}
+function picsHtml(id){
+  return (PICS[id] || []).map(function(m){ return '<span class="th"><img src="data:' + m.mime + ';base64,' + m.data + '" alt="' + esc(m.nom) + '" data-big="1"></span>'; }).join('');
+}
+function bindPics(root){
+  Array.prototype.forEach.call(root.querySelectorAll('[data-pic]'), function(b){ b.onclick = function(){ loadPics(+b.getAttribute('data-pic')); }; });
+  Array.prototype.forEach.call(root.querySelectorAll('img[data-big]'), function(im){ im.onclick = function(){ zoom(im.src); }; });
+}
+function zoom(src){
+  var d = document.createElement('div'); d.className = 'big'; d.innerHTML = '<img src="' + src + '">';
+  d.onclick = function(){ document.body.removeChild(d); }; document.body.appendChild(d);
+}
+function loadPics(id){
+  return call({ action:'img_lister', point_id:id }, IMG_API).then(function(j){
+    if (j && j.ok) { PICS[id] = j.images || []; var el = $('pics-' + id); if (el) { el.innerHTML = picsHtml(id); bindPics(el); } }
+  });
 }
 function render(){
   var att = POINTS.filter(function(p){ return !p.envoye; }).sort(function(a,b){ return (a.jour + a.heure) < (b.jour + b.heure) ? -1 : 1; });
   $('listJour').innerHTML = att.length ? att.map(function(p){ return card(p, true); }).join('') : '<div class="empty">Rien à envoyer pour le moment.</div>';
   Array.prototype.forEach.call($('listJour').querySelectorAll('[data-e]'), function(b){ b.onclick = function(){ edit(+b.getAttribute('data-e')); }; });
   Array.prototype.forEach.call($('listJour').querySelectorAll('[data-d]'), function(b){ b.onclick = function(){ del(+b.getAttribute('data-d')); }; });
+  bindPics($('listJour'));
 
   var q = $('q').value.trim().toLowerCase();
   var sent = POINTS.filter(function(p){ return p.envoye; }).filter(function(p){ return !q || (p.titre + ' ' + p.detail + ' ' + p.auteur + ' ' + (p.commentaire || '')).toLowerCase().indexOf(q) !== -1; });
@@ -184,15 +218,85 @@ function render(){
     if (p.jour !== cur) { cur = p.jour; html += '<div class="day">' + esc(labelJour(cur)) + '</div>'; }
     html += card(p, false);
   });
+  $('listHisto').onclick = null;
   $('listHisto').innerHTML = html || '<div class="empty">' + (q ? 'Aucun résultat.' : 'L’historique apparaîtra après le premier envoi.') + '</div>';
 }
+$('q').oninput = render;
+var _r = render; render = function(){ _r(); bindPics($('listHisto')); };
 $('q').oninput = render;
 
 /* actions */
 function load(){
   return call({ action:'lister' }).then(function(j){ if (j && j.ok) { POINTS = j.points || []; render(); } });
 }
+/* captures : reduction avant envoi */
+function lire(file){
+  return new Promise(function(ok, ko){
+    var fr = new FileReader();
+    fr.onload = function(){
+      var im = new Image();
+      im.onload = function(){
+        var w = im.width, h = im.height, max = 1280;
+        if (w > max) { h = Math.round(h * max / w); w = max; }
+        var q = 0.82, data = '';
+        for (var k = 0; k < 6; k++) {
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h);
+          data = c.toDataURL('image/jpeg', q).split(',')[1];
+          if (data.length <= 380000) break;
+          q -= 0.1; if (k > 2) { w = Math.round(w * 0.8); h = Math.round(h * 0.8); }
+        }
+        if (data.length > 395000) ko(new Error('trop'));
+        else ok({ nom: (file.name || 'capture').replace(/\.[^.]+$/, '').slice(0, 60) || 'capture', mime: 'image/jpeg', data: data });
+      };
+      im.onerror = function(){ ko(new Error('image')); };
+      im.src = fr.result;
+    };
+    fr.onerror = function(){ ko(new Error('lecture')); };
+    fr.readAsDataURL(file);
+  });
+}
+function ajouterFichiers(files){
+  var list = Array.prototype.filter.call(files, function(f){ return /^image\//.test(f.type); });
+  if (!list.length) return;
+  var chain = Promise.resolve();
+  list.forEach(function(f){
+    chain = chain.then(function(){
+      if (EXIST.length + PENDING.length >= 3) { $('formErr').textContent = '3 captures maximum par info.'; return; }
+      return lire(f).then(function(m){ PENDING.push(m); drawThumbs(); }).catch(function(){ $('formErr').textContent = 'Image illisible ou trop lourde.'; });
+    });
+  });
+}
+function drawThumbs(){
+  var h = EXIST.map(function(m, i){ return '<span class="th"><img src="data:' + m.mime + ';base64,' + m.data + '" data-big="1"><button data-x="' + i + '" title="Supprimer">×</button></span>'; }).join('');
+  h += PENDING.map(function(m, i){ return '<span class="th"><img src="data:' + m.mime + ';base64,' + m.data + '" data-big="1"><button data-p="' + i + '" title="Retirer">×</button></span>'; }).join('');
+  $('thumbs').innerHTML = h;
+  bindPics($('thumbs'));
+  Array.prototype.forEach.call($('thumbs').querySelectorAll('[data-p]'), function(b){ b.onclick = function(){ PENDING.splice(+b.getAttribute('data-p'), 1); drawThumbs(); }; });
+  Array.prototype.forEach.call($('thumbs').querySelectorAll('[data-x]'), function(b){ b.onclick = function(){
+    var m = EXIST[+b.getAttribute('data-x')];
+    call({ action:'img_supprimer', point_id:editId, img_id:m.id }, IMG_API).then(function(j){ if (j && j.ok) { EXIST = EXIST.filter(function(e){ return e.id !== m.id; }); delete PICS[editId]; drawThumbs(); load(); } else $('formErr').textContent = 'Suppression impossible.'; });
+  }; });
+}
+$('drop').onclick = function(){ $('file').click(); };
+$('file').onchange = function(){ ajouterFichiers(this.files); this.value = ''; };
+document.addEventListener('paste', function(e){
+  if ($('vApp').classList.contains('hidden') || $('pJour').classList.contains('hidden')) return;
+  var items = (e.clipboardData && e.clipboardData.items) || [], files = [];
+  for (var i = 0; i < items.length; i++) { if (items[i].kind === 'file' && /^image\//.test(items[i].type)) { var f = items[i].getAsFile(); if (f) files.push(f); } }
+  if (files.length) { e.preventDefault(); ajouterFichiers(files); }
+});
+function envoyerImages(pid){
+  var chain = Promise.resolve(true);
+  PENDING.forEach(function(m){
+    chain = chain.then(function(okSoFar){
+      return call({ action:'img_ajouter', point_id:pid, nom:m.nom, mime:m.mime, data:m.data }, IMG_API).then(function(j){ return okSoFar && !!(j && j.ok); });
+    });
+  });
+  return chain;
+}
 function resetForm(){
+  PENDING = []; EXIST = []; drawThumbs();
   editId = 0; $('titre').value = ''; $('detail').value = ''; $('formErr').textContent = '';
   $('btnSave').textContent = 'Ajouter'; $('btnCancel').classList.add('hidden');
 }
@@ -201,6 +305,8 @@ function edit(id){
   editId = id; auteur = p.auteur; set(KA, auteur); drawWho();
   $('titre').value = p.titre; $('detail').value = p.detail;
   $('btnSave').textContent = 'Enregistrer la modification'; $('btnCancel').classList.remove('hidden');
+  PENDING = []; EXIST = []; drawThumbs();
+  if (p.nb_images) call({ action:'img_lister', point_id:id }, IMG_API).then(function(j){ if (j && j.ok && editId === id) { EXIST = j.images || []; drawThumbs(); } });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function del(id){
@@ -216,7 +322,15 @@ $('btnSave').onclick = function(){
   var body = { action: editId ? 'modifier' : 'ajouter', auteur: auteur, titre: titre, detail: detail };
   if (editId) body.id = editId;
   call(body).then(function(j){
-    if (j && j.ok) { resetForm(); return load(); }
+    if (j && j.ok) {
+      var pid = editId || j.id;
+      if (!PENDING.length) { resetForm(); return load(); }
+      $('btnSave').textContent = 'Envoi des captures…';
+      return envoyerImages(pid).then(function(allOk){
+        PICS = {}; resetForm(); if (!allOk) $('formErr').textContent = 'Info enregistrée, mais une capture n’a pas pu être envoyée (3 max, 400 Ko).';
+        return load();
+      });
+    }
     $('formErr').textContent = 'Enregistrement impossible, réessayez.';
   }).catch(function(){ $('formErr').textContent = 'Connexion impossible, réessayez.'; })
     .then(function(){ $('btnSave').disabled = false; });
