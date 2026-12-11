@@ -236,18 +236,19 @@ function lire(file){
     fr.onload = function(){
       var im = new Image();
       im.onload = function(){
-        var w = im.width, h = im.height, max = 1280;
+        var w = im.width, h = im.height, max = 1600;
         if (w > max) { h = Math.round(h * max / w); w = max; }
-        var q = 0.82, data = '';
-        for (var k = 0; k < 6; k++) {
+        var data = '', mime = 'image/jpeg', q = 0.92;
+        for (var k = 0; k < 8; k++) {
           var c = document.createElement('canvas'); c.width = w; c.height = h;
           var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h);
-          data = c.toDataURL('image/jpeg', q).split(',')[1];
-          if (data.length <= 380000) break;
-          q -= 0.1; if (k > 2) { w = Math.round(w * 0.8); h = Math.round(h * 0.8); }
+          if (k === 0) { var pg = c.toDataURL('image/png').split(',')[1]; if (pg.length <= 600000) { data = pg; mime = 'image/png'; break; } }
+          data = c.toDataURL('image/jpeg', q).split(',')[1]; mime = 'image/jpeg';
+          if (data.length <= 600000) break;
+          q = Math.max(0.6, q - 0.06); if (k > 1) { w = Math.round(w * 0.85); h = Math.round(h * 0.85); }
         }
-        if (data.length > 395000) ko(new Error('trop'));
-        else ok({ nom: (file.name || 'capture').replace(/\.[^.]+$/, '').slice(0, 60) || 'capture', mime: 'image/jpeg', data: data });
+        if (data.length > 650000) ko(new Error('trop'));
+        else ok({ nom: (file.name || 'capture').replace(/\.[^.]+$/, '').slice(0, 60) || 'capture', mime: mime, data: data });
       };
       im.onerror = function(){ ko(new Error('image')); };
       im.src = fr.result;
@@ -327,7 +328,7 @@ $('btnSave').onclick = function(){
       if (!PENDING.length) { resetForm(); return load(); }
       $('btnSave').textContent = 'Envoi des captures…';
       return envoyerImages(pid).then(function(allOk){
-        PICS = {}; resetForm(); if (!allOk) $('formErr').textContent = 'Info enregistrée, mais une capture n’a pas pu être envoyée (3 max, 400 Ko).';
+        PICS = {}; resetForm(); if (!allOk) $('formErr').textContent = 'Info enregistrée, mais une capture n’a pas pu être envoyée (3 max).';
         return load();
       });
     }
