@@ -42,6 +42,7 @@ input:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold
 .hidden{display:none}
 .pill{display:inline-block;background:#E9F3E3;color:#3F7A2E;font-weight:700;font-size:11px;padding:2px 9px;border-radius:20px}
 .rep{margin-top:10px;background:#E8F0FA;border-left:4px solid #3B6FB6;border-radius:6px;padding:9px 12px;font-size:13.5px;line-height:1.5;color:#1F3F6B;white-space:pre-wrap}
+.rep.rh{background:#F4F1E6;border-left-color:#C9A84C;color:#3A3320}.rep.rh .rep-h{color:#9A7F2F}.rbox{margin-top:8px}.rbox textarea{min-height:56px;margin-bottom:6px}.btn-r{background:#1A1A1A;color:#C9A84C;border:0;border-radius:7px;padding:8px 14px;font:700 13px Inter,Arial;cursor:pointer}.btn-r:disabled{opacity:.5}.wait{font-weight:400;color:#9A7F2F}
 .rep-h{font-size:11px;letter-spacing:.5px;font-weight:700;color:#3B6FB6;margin-bottom:3px}
 .pill.w{background:#FFF3CD;color:#856404}
 .drop{border:2px dashed #D9D4C3;border-radius:8px;padding:12px;text-align:center;font-size:13px;color:#888;background:#fff;margin-bottom:10px;cursor:pointer}
@@ -75,7 +76,7 @@ input:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold
   <div class="top">
     <div>
       <h1>Infos à remonter</h1>
-      <div class="sub">Envoi automatique à Fabienne chaque soir à 17 h (jours ouvrés)</div>
+      <div class="sub">Envoi automatique à Fabienne chaque soir ouvré (17 h, 16 h 30 le vendredi)</div>
     </div>
     <button class="out" id="btnOut">Déconnexion</button>
   </div>
@@ -99,7 +100,7 @@ input:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold
       <button class="btn" id="btnSave">Ajouter</button>
       <div style="text-align:center"><button class="btn2 hidden" id="btnCancel">Annuler la modification</button></div>
     </div>
-    <div class="info">Ces infos partiront ce soir à 17 h. Vous pouvez les modifier ou les supprimer jusque-là.</div>
+    <div class="info">Ces infos partiront ce soir (17 h, 16 h 30 le vendredi). Vous pouvez les modifier ou les supprimer jusque-là.</div>
     <div id="listJour"></div>
   </div>
 
@@ -177,7 +178,35 @@ function labelJour(j){
 /* rendu */
 function fdt(iso){ try { return new Date(iso).toLocaleString('fr-FR', { timeZone:'Europe/Paris', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }).replace(',', ' à'); } catch(e){ return ''; } }
 function lu(p){ return p.lu_le ? '<span class="pill">Envoyé · lu le ' + esc(fdt(p.lu_le)) + '</span>' : '<span class="pill w">Envoyé · pas encore lu</span>'; }
-function comm(p){ return p.commentaire ? '<div class="rep"><div class="rep-h">Réponse de Fabienne · ' + esc(fdt(p.commente_le)) + '</div>' + esc(p.commentaire) + '</div>' : ''; }
+function fil(p){
+  var m = [];
+  if (p.commentaire) m.push({ a:'F', t:p.commentaire, d:p.commente_le });
+  (p.echanges || []).forEach(function(e){ m.push({ a: e.auteur === 'RH' ? 'R' : 'F', n:e.nom, t:e.texte, d:e.cree_le, w: e.auteur === 'RH' && !e.envoye }); });
+  return m;
+}
+function comm(p){
+  var m = fil(p), h = '';
+  m.forEach(function(x){
+    if (x.a === 'F') h += '<div class="rep"><div class="rep-h">Réponse de Fabienne · ' + esc(fdt(x.d)) + '</div>' + esc(x.t) + '</div>';
+    else h += '<div class="rep rh"><div class="rep-h">Réponse du service RH' + (x.n ? ' (' + esc(x.n) + ')' : '') + ' · ' + esc(fdt(x.d)) + (x.w ? ' <span class="wait">— sera transmise dans le prochain mail</span>' : '') + '</div>' + esc(x.t) + '</div>';
+  });
+  var last = m[m.length - 1];
+  if (p.envoye && last && last.a === 'F') h += '<div class="rbox"><textarea id="rt-' + p.id + '" maxlength="1500" placeholder="Répondre à Fabienne (partira dans le prochain mail du soir)"></textarea><button class="btn-r" data-r="' + p.id + '">Répondre à Fabienne</button></div>';
+  return h;
+}
+function bindReply(root){
+  Array.prototype.forEach.call(root.querySelectorAll('[data-r]'), function(b){
+    b.onclick = function(){
+      var id = +b.getAttribute('data-r'), t = $('rt-' + id), txt = t ? t.value.trim() : '';
+      if (!txt) return;
+      if (!auteur) { alert('Choisis d\u2019abord ton prénom en haut de la page.'); return; }
+      b.disabled = true;
+      call({ action:'repondre', id:id, auteur:auteur, texte:txt }).then(function(j){
+        if (j && j.ok) load(); else { b.disabled = false; alert('L\u2019envoi a échoué, réessaie.'); }
+      }).catch(function(){ b.disabled = false; alert('L\u2019envoi a échoué, réessaie.'); });
+    };
+  });
+}
 function card(p, editable){
   var h = '<div class="card' + (p.envoye ? ' sent' : '') + '"><div class="t">' + esc(p.titre) + '</div>';
   if (p.detail) h += '<div class="d">' + esc(p.detail) + '</div>';
@@ -222,7 +251,7 @@ function render(){
   $('listHisto').innerHTML = html || '<div class="empty">' + (q ? 'Aucun résultat.' : 'L’historique apparaîtra après le premier envoi.') + '</div>';
 }
 $('q').oninput = render;
-var _r = render; render = function(){ _r(); bindPics($('listHisto')); };
+var _r = render; render = function(){ _r(); bindPics($('listHisto')); bindReply($('listHisto')); };
 $('q').oninput = render;
 
 /* actions */

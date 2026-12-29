@@ -44,7 +44,7 @@ textarea:focus{outline:2px solid #3B6FB6}
 <script>
 var API = 'https://edgard-opticiens.app.n8n.cloud/webhook/points-rh-reponse';
 var T = (new URLSearchParams(location.search)).get('t') || '';
-var POINTS = [];
+var POINTS = [], ECH = [];
 function $(i){ return document.getElementById(i); }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
 var MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
@@ -59,8 +59,8 @@ function draw(){
   var jours = [], h = '';
   POINTS.forEach(function(p){ if (jours.indexOf(p.jour) === -1) jours.push(p.jour); });
   var n = POINTS.length;
-  h += '<h1>Les infos RH' + (jours.length === 1 ? ' du ' + esc(jourFr(jours[0])) : '') + '</h1>';
-  h += '<div class="sub">' + n + (n > 1 ? ' informations' : ' information') + ' · Vous pouvez répondre à chacune, ou simplement valider la lecture.</div>';
+  h += '<h1>' + (n ? 'Les infos RH' + (jours.length === 1 ? ' du ' + esc(jourFr(jours[0])) : '') : 'Échanges avec le service RH') + '</h1>';
+  if (n) h += '<div class="sub">' + n + (n > 1 ? ' informations' : ' information') + ' · Vous pouvez répondre à chacune, ou simplement valider la lecture.</div>';
   jours.forEach(function(j){
     if (jours.length > 1) h += '<div style="margin-top:20px;font-size:11px;letter-spacing:2px;font-weight:700">' + esc(jourFr(j).toUpperCase()) + '</div>';
     POINTS.filter(function(p){ return p.jour === j; }).forEach(function(p){
@@ -69,21 +69,32 @@ function draw(){
         '<textarea data-id="' + p.id + '" maxlength="1500" placeholder="Votre réponse (facultatif)">' + esc(p.commentaire) + '</textarea></div>';
     });
   });
+  if (ECH.length) {
+    h += '<div style="margin-top:26px;font:700 20px \'Playfair Display\',Georgia,serif;color:var(--gold-d)">Échanges en cours</div><div class="sub">Le service RH a répondu à vos commentaires. Vous pouvez répondre à nouveau.</div>';
+    ECH.forEach(function(x){
+      h += '<div class="card" style="border-left-color:#3B6FB6"><div class="t">' + esc(x.titre) + '</div>' + (x.auteur ? '<div class="when" style="margin-left:0">Info de ' + esc(x.auteur) + '</div>' : '');
+      (x.fil || []).forEach(function(m){
+        var rh = m.auteur === 'RH';
+        h += '<div class="d" style="margin-top:8px;padding:8px 10px;border-radius:6px;' + (rh ? 'background:#fff;border:1px solid var(--line);color:#333' : 'background:#E8F0FA;color:#1F3F6B') + '"><strong>' + (rh ? 'Service RH' + (m.nom ? ' (' + esc(m.nom) + ')' : '') : 'Vous') + ' :</strong><br>' + esc(m.texte) + '</div>';
+      });
+      h += '<textarea data-ex="' + x.point_id + '" maxlength="1500" placeholder="Votre réponse (facultatif)"></textarea></div>';
+    });
+  }
   h += '<button class="btn" id="go">✓ J\'ai bien pris connaissance — Envoyer</button><div class="hint">Vos réponses s\'afficheront dans le suivi du service RH. Aucun mail n\'est envoyé.</div><div class="err" id="err"></div>';
   show(h);
   $('go').onclick = send;
 }
 function send(){
-  var c = {}; Array.prototype.forEach.call(document.querySelectorAll('textarea'), function(t){ c[t.getAttribute('data-id')] = t.value; });
+  var c = {}, ex = {}; Array.prototype.forEach.call(document.querySelectorAll('textarea'), function(t){ if (t.getAttribute('data-ex')) ex[t.getAttribute('data-ex')] = t.value; else c[t.getAttribute('data-id')] = t.value; });
   $('go').disabled = true; $('err').textContent = '';
-  call({ action:'repondre', comments:c }).then(function(j){
+  call({ action:'repondre', comments:c, ex:ex }).then(function(j){
     if (j && j.ok) show('<div class="ok"><div class="c">✓</div><div class="m">Bien noté, merci !</div><div class="sub" style="margin-top:8px">Le service RH voit que vous avez pris connaissance des informations.</div></div>');
     else { $('go').disabled = false; $('err').textContent = 'L\'envoi a échoué, merci de réessayer.'; }
   }).catch(function(){ $('go').disabled = false; $('err').textContent = 'L\'envoi a échoué, merci de réessayer.'; });
 }
 if (!/^[A-Za-z0-9]{24,64}$/.test(T)) show('<div class="err">Lien invalide.</div>');
 else call({ action:'lire' }).then(function(j){
-  if (j && j.ok && j.points && j.points.length) { POINTS = j.points; draw(); }
+  if (j && j.ok && ((j.points && j.points.length) || (j.echanges && j.echanges.length))) { POINTS = j.points || []; ECH = j.echanges || []; draw(); }
   else show('<div class="err">Ce lien n\'est plus valide.</div>');
 }).catch(function(){ show('<div class="err">Impossible de charger les informations. Merci de réessayer.</div>'); });
 </script>
