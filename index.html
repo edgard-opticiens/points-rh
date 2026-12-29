@@ -65,10 +65,8 @@ input:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold
   <h1 style="text-align:center">Infos à remonter</h1>
   <div class="sub" style="text-align:center">Accès réservé au service RH</div>
   <div class="login">
-    <label for="code" style="text-align:left">Code RH</label>
-    <input id="code" type="password" autocomplete="off" placeholder="Code RH">
     <div class="err" id="loginErr"></div>
-    <button class="btn" id="btnLogin">Se connecter</button>
+    <button class="btn" id="btnLogin">Se connecter avec Office 365</button>
   </div>
 </div>
 
@@ -115,9 +113,8 @@ input:focus,textarea:focus{outline:2px solid var(--gold);border-color:var(--gold
 <script>
 var API = 'https://edgard-opticiens.app.n8n.cloud/webhook/points-rh';
 var IMG_API = 'https://edgard-opticiens.app.n8n.cloud/webhook/points-rh-img';
-var LOGIN = 'https://edgard-opticiens.app.n8n.cloud/webhook/auth-login';
 var AUTEURS = ['Audrey', 'Aurélie', 'Jonathan'];
-var KT = 'pointsRhToken', KA = 'pointsRhAuteur';
+var AUTH_KEY = 'edgard_auth_v2', KA = 'pointsRhAuteur';
 var POINTS = [], editId = 0, auteur = '';
 var PENDING = [], EXIST = [], PICS = {};
 
@@ -126,32 +123,34 @@ function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace
 function get(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } }
 function set(k,v){ try { if (v) localStorage.setItem(k,v); else localStorage.removeItem(k); } catch(e){} }
 
+/* Session RH partagée avec le dashboard (compte Office 365) */
+function jeton(){ try { var o = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); return o && o.token && o.role === 'RH' && Number(o.expire) > Date.now() ? o.token : ''; } catch(e){ return ''; } }
+set('pointsRhToken', ''); // ancienne connexion par code
+
+/* Service RH : connexion avec le compte Office 365, faite par le dashboard RH, qui ramène ensuite ici.
+   Dans un nouvel onglet quand il ne faut pas quitter cette page (saisie en cours). */
+function officeRH(onglet){
+  try{ sessionStorage.setItem('edgard_ms_page', location.pathname + location.search); }catch(e){}
+  if (onglet) window.open('/dashboard-rh/', '_blank'); else location.href = '/dashboard-rh/?office=1';
+}
 function show(app){ $('vLogin').classList.toggle('hidden', app); $('vApp').classList.toggle('hidden', !app); }
 
 function call(body, url){
-  body.token = get(KT);
+  body.token = jeton();
   return fetch(url || API, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) })
     .then(function(r){ return r.json(); })
-    .then(function(j){ if (j && j.ok === false && (j.error === 'session' || j.error === 'acces')) { set(KT,''); show(false); } return j; });
+    .then(function(j){ if (j && j.ok === false && (j.error === 'session' || j.error === 'acces')) { set(AUTH_KEY,''); show(false); } return j; });
 }
 
 /* connexion */
 $('btnLogin').onclick = function(){
-  var code = $('code').value.trim();
-  if (!code) return;
-  $('btnLogin').disabled = true; $('loginErr').textContent = '';
-  fetch(LOGIN, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ role:'RH', code: code }) })
-    .then(function(r){ return r.json(); })
-    .then(function(j){
-      if (j && j.ok && j.token) { set(KT, j.token); $('code').value=''; start(); }
-      else if (j && j.error === 'verrouille') $('loginErr').textContent = 'Trop d’essais. Réessayez dans ' + (j.minutes || 15) + ' min.';
-      else $('loginErr').textContent = 'Code incorrect.';
-    })
-    .catch(function(){ $('loginErr').textContent = 'Connexion impossible, réessayez.'; })
-    .then(function(){ $('btnLogin').disabled = false; });
+  // Session expirée pendant une saisie : autre onglet, pour ne pas perdre le texte
+  var garder = !!($('titre').value.trim() || $('detail').value.trim());
+  $('loginErr').textContent = garder ? 'Connectez-vous dans l’onglet qui s’ouvre, puis revenez ici.' : '';
+  officeRH(garder);
 };
-$('code').onkeydown = function(e){ if (e.key === 'Enter') $('btnLogin').click(); };
-$('btnOut').onclick = function(){ set(KT,''); show(false); };
+window.addEventListener('storage', function(e){ if (e.key === AUTH_KEY && jeton() && $('vApp').classList.contains('hidden')) { $('loginErr').textContent = ''; start(); } });
+$('btnOut').onclick = function(){ set(AUTH_KEY,''); set('edgard_ms_choix','1'); show(false); };
 
 /* auteur */
 function drawWho(){
@@ -370,7 +369,7 @@ function start(){
   auteur = get(KA); if (AUTEURS.indexOf(auteur) === -1) auteur = '';
   drawWho(); show(true); load();
 }
-if (get(KT)) start(); else show(false);
+if (jeton()) start(); else show(false);
 </script>
 </body>
 </html>
